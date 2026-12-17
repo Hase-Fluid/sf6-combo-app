@@ -10,8 +10,9 @@ for cid,v in raw['chars'].items():
     mv=[]
     for i,r in enumerate(v['rows']):
         sec,name,start,act,rec,hit,blk,canc,dmg,scal=r[:10];note=r[-1]
-        nm=re.sub(r'\s*(弱|中|強)(\s*(弱|中|強))*$','',name).strip()
-        m={'i':i,'n':nm,'sec':sec,'d':num(dmg),'dr':dmg,'cx':canc,'su':start,'oh':hit}
+        nm=re.sub(r'\s*(弱|中|強)(ホールド)?(\s*(弱|中|強)(ホールド)?)*$','',name).strip()
+        bt=re.search(r'((?:\s*(?:弱|中|強)(?:ホールド)?)+)$',name)
+        m={'i':i,'n':nm,'btn':re.sub(r'\s','',bt.group(1)) if bt else '','sec':sec,'d':num(dmg),'dr':dmg,'cx':canc,'su':start,'act':act,'rec':rec,'oh':hit}
         if '始動補正' in scal: m['st']=pct(scal,'始動補正')
         if 'コンボ補正' in scal: m['c']=pct(scal,'コンボ補正')
         if '即時補正' in scal: m['imm']=pct(scal,'即時補正');m['immSp']=1 if '必殺技キャンセル時のみ' in note or 'キャンセル時のみ' in note else 0
