@@ -132,9 +132,10 @@ details summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;alig
     </div>
     <div>
       <div style="font-weight:700;font-size:14px;margin-bottom:4px">始動の状況</div>
-      <div class="seg" id="start"><button type="button" data-v="hit" aria-pressed="true">通常ヒット</button><button type="button" data-v="ch" aria-pressed="false">カウンター</button><button type="button" data-v="pc" aria-pressed="false">パニカン</button><button type="button" data-v="pp" aria-pressed="false">パリィ後</button></div>
+      <div class="seg" id="start"><button type="button" data-v="hit" aria-pressed="true">通常ヒット</button><button type="button" data-v="ch" aria-pressed="false">カウンター</button><button type="button" data-v="pc" aria-pressed="false">パニカン</button><button type="button" data-v="pp" aria-pressed="false">ジャスパ後</button></div>
     </div>
     <label class="chk"><input type="checkbox" id="bo"> 自分がバーンアウト中</label>
+    <label class="chk" id="denjinw"><input type="checkbox" id="denjin"> 電刃錬気のストックあり</label>
   </form>
 
   <div class="verdict" id="verdict" aria-live="polite"></div>
@@ -147,7 +148,7 @@ details summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;alig
     <h2 style="margin:0">コンボ一覧</h2>
     <label class="chk"><input type="checkbox" id="showng" checked> 今は使えないコンボも表示</label>
   </div>
-  <p class="note">数値はサンプルです。ゲーム内トレーニングモードの表示ダメージで確認・修正してください。行を押すと1ヒットごとの補正が見られます。</p>
+  <p class="note">技のダメージと補正値は公式フレームデータ、コンボルートは攻略記事から取っています。行を押すと技ごとの補正が見られます。</p>
   <div class="list" id="list"></div>
  </div>
 </section>
@@ -157,7 +158,7 @@ details summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;alig
   <h2>コンボを作る・共有する</h2>
   <div class="bgrid">
    <div class="card">
-     <div class="note">技を順番に押して並べます。DRはドライブラッシュ（最初に置くと生DR、途中に置くとキャンセルDR）。</div>
+     <div class="note">技を順番に押して並べます。DRはドライブラッシュ（最初に置くと生DR、途中に置くとキャンセルDR）。つながるかどうかは判定しないので、実戦で入るルートを並べてください。通常の必殺技からキャンセルできるSAはSA3（とCA）だけ、OD技からはSA2以上です。</div>
      <div class="chips" id="chips"></div>
      <div class="draft" id="draft"></div>
      <div class="tools">
@@ -172,15 +173,15 @@ details summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;alig
    <div style="display:grid;gap:16px;align-content:start">
     <div class="card">
       <b>技を追加</b>
-      <div class="note">トレモで見たダメージを入れると、このキャラの技ボタンに加わります。</div>
+      <div class="note">公式フレームデータの「ダメージ」と「コンボ補正値」を入れると、このキャラの技ボタンに加わります。</div>
       <label>技名<input type="text" id="mname" maxlength="30" placeholder="例：OD上段足刀蹴り"></label>
       <div class="row2">
         <label>ダメージ<input type="number" id="mdmg" min="1" max="9999" value="1000"></label>
-        <label>ヒット数<input type="number" id="mhits" min="1" max="20" value="1"></label>
+        <label>コンボ補正<select id="mc"><option value="0">なし</option><option value="15">15%</option><option value="20">20%</option><option value="30">30%</option></select></label>
       </div>
       <div class="row2">
         <label>種類<select id="mtype"><option value="">通常技・必殺技</option><option value="od">OD技（ドライブ2本）</option><option value="1">SA1</option><option value="2">SA2</option><option value="3">SA3</option><option value="ca">CA</option></select></label>
-        <label>始動補正<select id="mst"><option value="0">なし</option><option value="20">20%</option><option value="10">10%</option></select></label>
+        <label>始動補正<select id="mst"><option value="0">なし</option><option value="15">15%</option><option value="20">20%</option><option value="30">30%</option></select></label>
       </div>
       <button class="btn ghost" type="button" id="madd">技を追加</button>
       <div class="msg" id="mmsg"></div>
@@ -202,66 +203,76 @@ details summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;alig
  <div class="wrap">
   <h2>計算ルール（試作版）</h2>
   <ul class="rules">
-   <li>コンボ補正：1・2ヒット目100%、以降80→70→60→50→40→30→20→10%（最低10%）。</li>
-   <li>始動補正：弱攻撃など始動補正つきの技から始めると、2ヒット目以降の補正が20%追加。</li>
-   <li>ドライブラッシュ：生DRもキャンセルDRも、それ以降のヒットに15%追加。コストは生DRが1本、キャンセルDRが3本。</li>
+   <li>補正は技ごとに決まり、多段技は全ヒット同じ補正。基本は1・2技目100%、以降80→70→60→50…（最低10%）。</li>
+   <li>始動補正：弱攻撃・屈中K・昇龍拳などから始めると、2技目からその値が引かれる（例：屈中K始動は2技目80%、3技目70%）。</li>
+   <li>コンボ補正：その技の次から、通常の10%の代わりにその値が引かれる。即時補正（SA3・CAの10%）は必殺技キャンセル時にその技から引かれる。</li>
+   <li>ドライブラッシュ：コンボ中のキャンセルDRは以降のダメージ×0.85（1回だけ、ドライブ3本）。生DR始動は補正なし（1本）。</li>
    <li>OD技はドライブ2本。バーンアウト中はドライブを使うコンボを除外。</li>
-   <li>カウンターとパニッシュカウンター：始動技のダメージが120%（SA・CAは対象外）。</li>
-   <li>パーフェクトパリィ後の反撃：全体に50%の補正。</li>
-   <li>SAの最低保証：SA1は30%、SA2は40%、SA3とCAは50%。CAは自分の体力が25%以下のときだけ使える。</li>
-   <li>多段技はダメージをヒット数で均等に割って計算（実際の配分とは少しずれる）。</li>
+   <li>カウンター・パニッシュカウンター：始動技が120%。投げのパニッシュカウンターは170%。SA・CAは変わらない。</li>
+   <li>ジャストパリィ後の反撃：強制パニッシュカウンターで、全体に×0.5。</li>
+   <li>SAの最低保証：SA1 30%、SA2 40%、SA3・CA 50%。CAは自分の体力25%以下で使用可。</li>
   </ul>
-  <p class="note">参考：<a href="https://diamondlobby.com/street-fighter-6/how-scaling-works-sf6/">How scaling works in SF6 (DiamondLobby)</a>、<a href="https://scrapbox.io/1cc/%E9%81%8A%E6%88%B2%E6%A9%9F%E5%88%B6(%E5%BF%AB%E6%89%93%E6%97%8B%E9%A2%A86)">遊戲機制（快打旋風6）</a>。ファン制作の非公式ツールです。技のダメージ値は試作用のサンプルで、公式の数値ではありません。</p>
+  <p class="note">参考：<a href="https://www.streetfighter.com/6/ja-jp/character/ryu/frame">公式フレームデータ</a>、<a href="https://note.com/libitina_dgh/n/n6dd052c3f434">ダメージ補正値の仕組み（note）</a>、<a href="https://tatsujin.blog/sf6/beginner/damage-scaling/">補正のルール解説（tatsujin.blog）</a>、<a href="https://gameranbu.jp/streetfighter6/22062257bc010d80bd13">リュウのコンボ（ゲームらんぶ）</a>、<a href="https://scrapbox.io/1cc/%E8%82%AF(%E5%BF%AB%E6%89%93%E6%97%8B%E9%A2%A86)%2F%E7%B6%93%E5%85%B8%E6%A8%A1%E5%BC%8F%2F%E9%80%A3%E6%AE%B5">ケンのコンボ（1cc攻略wiki）</a>、<a href="https://scrapbox.io/1cc/%E9%81%8A%E6%88%B2%E6%A9%9F%E5%88%B6(%E5%BF%AB%E6%89%93%E6%97%8B%E9%A2%A86)">遊戲機制（快打旋風6）</a>。ファン制作の非公式ツールです。実際のダメージは数十程度ずれることがあります。</p>
  </div>
 </footer>
 
 <script>
 {
-const SCALE=[100,100,80,70,60,50,40,30,20,10];
 const SAMIN={1:30,2:40,3:50,ca:50};
 const SACOST={1:1,2:2,3:3,ca:3};
-const M=(id,n,d,h=1,o={})=>({id,n,d,h,...o});
+const M=(id,n,d,o={})=>({id,n,d,...o});
+// 技データ：公式フレームデータ（streetfighter.com、2026年12月時点）のダメージと補正値
+// st=始動補正 c=コンボ補正 imm=即時補正 sp=必殺技 nohit=ヒットしない動作
+const SRC_FD='公式フレームデータ';
 const BASE={
  ryu:{name:'リュウ',moves:[
-  M('lp2','2LP',300,1,{st:20}),M('lp5','5LP',300,1,{st:20}),M('lk2','2LK',200,1,{st:20}),
-  M('mp5','5MP',600),M('mp2','2MP',600),M('mk2','2MK',500),M('hp5','5HP',800),M('hp2','2HP',900),M('hk5','5HK',900),
-  M('hado','H波動拳',600),M('tatsu','H竜巻旋風脚',1100,2),M('shoL','L昇龍拳',1200),M('shoH','H昇龍拳',1400),M('sokuto','H上段足刀蹴り',1000),
-  M('hadoOD','OD波動拳',1000,2,{od:1}),M('tatsuOD','OD竜巻旋風脚',1300,3,{od:1}),M('shoOD','OD昇龍拳',1500,2,{od:1}),
-  M('sa1','真空波動拳',2000,5,{sa:1}),M('sa2','真・波掌撃',2600,1,{sa:2}),M('sa3','真・昇龍拳',4000,3,{sa:3}),M('ca','真・昇龍拳(CA)',4500,3,{sa:'ca'})],
+  M('lp5','5LP',300,{st:20}),M('lk5','5LK',300,{st:20}),M('lp2','2LP',300,{st:20}),M('lk2','2LK',200,{st:20}),
+  M('mp5','5MP',600),M('mk5','5MK',700),M('mp2','2MP',600),M('mk2','2MK',500,{st:20}),
+  M('hp5','5HP',800),M('hk5','5HK',900),M('hp2','2HP',800),M('hk2','2HK',900),M('mizo','鳩尾砕き(6HP)',800),
+  M('hadoH','H波動拳',700,{sp:1}),M('hadoD','電刃H波動拳',1000,{sp:1,st:20,c:20,needs:'denjin'}),M('hadoOD','OD波動拳',1000,{sp:1,od:1,st:20,c:20}),
+  M('shoL','L昇龍拳',1100,{sp:1,st:30}),M('shoM','M昇龍拳',1200,{sp:1,st:30}),M('shoH','H昇龍拳',1400,{sp:1,st:30}),M('shoOD','OD昇龍拳',1600,{sp:1,od:1}),
+  M('tatL','L竜巻旋風脚',900,{sp:1}),M('tatM','M竜巻旋風脚',1000,{sp:1}),M('tatH','H竜巻旋風脚',1200,{sp:1}),M('tatOD','OD竜巻旋風脚',1000,{sp:1,od:1}),
+  M('sokH','H上段足刀蹴り',1300,{sp:1}),M('sokOD','OD上段足刀蹴り',800,{sp:1,od:1,c:15}),
+  M('throw','背負い投げ',1200,{th:1}),M('di','ドライブインパクト',800,{st:20}),
+  M('sa1','真空波動拳(SA1)',2000,{sa:1}),M('sa2','真波掌撃 Lv1(SA2)',2800,{sa:2}),M('sa3','真・昇龍拳(SA3)',4000,{sa:3,imm:10,immSp:1}),M('ca','真・昇龍拳(CA)',4500,{sa:'ca',imm:10,immSp:1})],
   combos:[
-  {id:'r1',name:'中足波動',steps:['mk2','hado']},
-  {id:'r2',name:'大P竜巻',steps:['hp5','tatsu']},
-  {id:'r3',name:'弱刻み昇龍',steps:['lk2','lp2','lp5','shoL']},
-  {id:'r4',name:'中足DR昇龍',steps:['mk2','DR','hp5','mp2','shoH']},
-  {id:'r5',name:'大P昇龍SA3',steps:['hp5','shoH','sa3']},
-  {id:'r6',name:'中足波動SA1',steps:['mk2','hado','sa1']},
-  {id:'r7',name:'中足DR昇龍SA3',steps:['mk2','DR','hp5','mp2','shoH','sa3']},
-  {id:'r8',name:'端OD竜巻拾い',steps:['hp5','tatsuOD','shoH'],corner:1},
-  {id:'r9',name:'端OD竜巻SA3',steps:['hp5','tatsuOD','shoH','sa3'],corner:1},
-  {id:'r10',name:'大P昇龍CA',steps:['hp5','shoH','ca']},
-  {id:'r11',name:'生DR大P昇龍',steps:['DR','hp5','mp2','shoH']}]},
+  {id:'r1',name:'中足波動',steps:['mk2','hadoH'],src:'定番'},
+  {id:'r2',name:'弱刻み竜巻',steps:['lk2','lp2','tatL'],src:'ゲームらんぶ'},
+  {id:'r3',name:'中足ラッシュ昇龍',steps:['mk2','DR','hp2','shoH'],src:'ゲームらんぶ'},
+  {id:'r4',name:'中足ラッシュ電刃',steps:['mk2','DR','hp5','hadoD','shoH'],src:'ゲームらんぶ'},
+  {id:'r5',name:'中足SA1',steps:['mk2','sa1'],src:'定番'},
+  {id:'r6',name:'中足波動SA3',steps:['mk2','hadoH','sa3'],src:'定番'},
+  {id:'r7',name:'中足ラッシュ昇龍SA3',steps:['mk2','DR','hp2','shoH','sa3'],src:'ゲームらんぶ＋SA3キャンセル'},
+  {id:'r8',name:'中足ラッシュ昇龍CA',steps:['mk2','DR','hp2','shoH','ca'],src:'ゲームらんぶ＋CAキャンセル'},
+  {id:'r9',name:'投げ',steps:['throw'],src:SRC_FD}]},
  ken:{name:'ケン',moves:[
-  M('lp2','2LP',300,1,{st:20}),M('lp5','5LP',300,1,{st:20}),M('lk2','2LK',200,1,{st:20}),
-  M('mp5','5MP',600),M('mk2','2MK',500),M('hp5','5HP',800),M('hk5','5HK',900),
-  M('hado','H波動拳',600),M('tatsu','H竜巻旋風脚',1200,3),M('shoL','L昇龍拳',1100),M('shoH','H昇龍拳',1400,2),M('jinrai','H迅雷脚',1000,1),
-  M('tatsuOD','OD竜巻旋風脚',1400,3,{od:1}),M('shoOD','OD昇龍拳',1600,2,{od:1}),
-  M('sa1','SA1',2000,4,{sa:1}),M('sa2','SA2',2500,5,{sa:2}),M('sa3','神龍拳',4000,5,{sa:3}),M('ca','神龍拳(CA)',4500,5,{sa:'ca'})],
+  M('lp5','5LP',300,{st:20}),M('lp2','2LP',300,{st:20}),M('lk2','2LK',200,{st:20}),
+  M('mp5','5MP',600),M('mp2','2MP',600),M('mk2','2MK',500,{st:20}),M('hp5','5HP',800),M('hp2','2HP',800),M('hk5','5HK',800,{st:30}),
+  M('tc2','顎撥二連(2段目)',400,{c:20}),
+  M('run','奮迅脚',0,{nohit:1,sp:1}),M('stop','急停止',0,{nohit:1}),
+  M('hado','H波動拳',600,{sp:1}),
+  M('tatL','L竜巻旋風脚',700,{sp:1}),M('tatH','H竜巻旋風脚',1000,{sp:1}),M('tatOD','OD竜巻旋風脚',1700,{sp:1,od:1,st:30,c:20}),
+  M('shoL','L昇龍拳',1100,{sp:1,st:20}),M('shoM','M昇龍拳',1300,{sp:1,st:20}),M('shoH','H昇龍拳',1400,{sp:1,st:20}),M('shoOD','OD昇龍拳',1600,{sp:1,od:1}),
+  M('rsho','奮迅昇龍拳',1700,{sp:1}),M('rtat','奮迅竜巻旋風脚',1200,{sp:1,st:15}),M('rkick','踏み込み前蹴り',800,{st:20}),
+  M('ryubiL','L龍尾脚',1000,{sp:1,st:30,c:30}),
+  M('throw','掴み膝蹴り',1200,{th:1}),M('di','ドライブインパクト',800,{st:20}),
+  M('sa1','龍尾烈脚(SA1)',2000,{sa:1}),M('sa2','疾風迅雷脚(SA2)',2800,{sa:2}),M('sa3','神龍烈破(SA3)',4000,{sa:3,imm:10,immSp:1}),M('ca','神龍烈破(CA)',4500,{sa:'ca',imm:10,immSp:1})],
   combos:[
-  {id:'k1',name:'中足竜巻',steps:['mk2','tatsu']},
-  {id:'k2',name:'大P昇龍',steps:['hp5','shoH']},
-  {id:'k3',name:'弱刻み竜巻',steps:['lk2','lp2','lp5','tatsu']},
-  {id:'k4',name:'中足DR昇龍',steps:['mk2','DR','hp5','mp5','shoH']},
-  {id:'k5',name:'大P昇龍SA3',steps:['hp5','shoH','sa3']},
-  {id:'k6',name:'中足DR昇龍SA3',steps:['mk2','DR','hp5','mp5','shoH','sa3']},
-  {id:'k7',name:'端OD竜巻昇龍',steps:['hp5','tatsuOD','shoH'],corner:1},
-  {id:'k8',name:'端OD竜巻SA3',steps:['hp5','tatsuOD','shoH','sa3'],corner:1},
-  {id:'k9',name:'大P迅雷SA1',steps:['hp5','jinrai','sa1']},
-  {id:'k10',name:'大P昇龍CA',steps:['hp5','shoH','ca']}]}
+  {id:'k1',name:'中足奮迅昇龍',steps:['mk2','run','rsho'],src:'1cc攻略wiki'},
+  {id:'k2',name:'屈中P竜巻昇龍',steps:['mp2','tatL','shoM'],src:'1cc攻略wiki'},
+  {id:'k3',name:'屈中P奮迅昇龍',steps:['mp2','run','rsho'],src:'1cc攻略wiki'},
+  {id:'k4',name:'端 中足ラッシュ急停止',steps:['mk2','DR','hp2','stop','mp2','tatL','shoM'],corner:1,src:'1cc攻略wiki'},
+  {id:'k5',name:'中足SA1',steps:['mk2','sa1'],src:'定番'},
+  {id:'k6',name:'中足奮迅昇龍SA3',steps:['mk2','run','rsho','sa3'],src:'1cc攻略wiki＋SA3キャンセル'},
+  {id:'k7',name:'顎撥二連 奮迅昇龍SA3',steps:['mp5','tc2','run','rsho','sa3'],src:'1cc攻略wiki'},
+  {id:'k8',name:'端 中足ラッシュ急停止SA3',steps:['mk2','DR','hp2','stop','mp2','tatL','shoM','sa3'],corner:1,src:'1cc攻略wiki＋SA3キャンセル'},
+  {id:'k9',name:'中足奮迅昇龍CA',steps:['mk2','run','rsho','ca'],src:'1cc攻略wiki＋CAキャンセル'},
+  {id:'k10',name:'投げ',steps:['throw'],src:SRC_FD}]}
 };
 const KEY='sf6combo.v1';
 let saved={moves:{},combos:[]};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s==='object'){saved.moves=s.moves||{};saved.combos=Array.isArray(s.combos)?s.combos:[];if(s.ctx)var savedCtx=s.ctx}}catch(e){}
-let state={ctx:Object.assign({char:'ryu',opp:3800,drive:6,sa:3,mine:6000,pos:'mid',start:'hit',bo:false,showng:true},savedCtx||{}),draft:[],open:null};
+let state={ctx:Object.assign({char:'ryu',opp:3800,drive:6,sa:3,mine:6000,pos:'mid',start:'hit',bo:false,denjin:false,showng:true},savedCtx||{}),draft:[],open:null};
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify({moves:saved.moves,combos:saved.combos,ctx:state.ctx}))}catch(e){}};
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -270,26 +281,35 @@ const moves=c=>[...BASE[c].moves,...(saved.moves[c]||[])];
 const mv=(c,id)=>moves(c).find(m=>m.id===id);
 const combos=c=>[...BASE[c].combos,...saved.combos.filter(x=>x.char===c).map(x=>({...x,user:1}))];
 
+// 補正は「技ごと」に決まる（多段技は全ヒット同じ補正）
+// 補正合計T（加算、上限90）：2技目から始動補正 or 3技目から+10、2技目以降の各技が次の技から+10（コンボ補正つきはその値）、即時補正はその技から
+// 乗算：コンボ中のドライブラッシュ ×0.85（1回だけ）、パリィ後 ×0.5。SAは最低保証まで引き上げ
 function calc(c,steps,ctx){
- let n=0,off=0,total=0,drive=0,sa=0,ca=false,rows=[],firstDone=false,bad=null;
- steps.forEach((id,i)=>{
-  if(id==='DR'){const raw=i===0;drive+=raw?1:3;off+=15;rows.push({dr:1,n:raw?'生ドライブラッシュ':'DRキャンセル',c:raw?1:3});return}
+ let k=0,st1=0,sumC=0,imm=0,dr=1,drive=0,sa=0,ca=false,needs=new Set(),rows=[],bad=null,prevSp=false;
+ const pp=ctx.start==='pp'?0.5:1,pc=ctx.start==='pc'||ctx.start==='pp',ch=ctx.start==='ch';
+ steps.forEach(id=>{
+  if(id==='DR'){if(k===0){drive+=1;rows.push({dr:1,n:'生ドライブラッシュ',c:1,t:'補正なし'})}else{drive+=3;const first=dr===1;dr=0.85;rows.push({dr:1,n:'DRキャンセル',c:3,t:first?'以降 ×0.85':'追加補正なし'})}prevSp=false;return}
   const m=mv(c,id);if(!m){bad='不明な技';return}
   if(m.od)drive+=2;
+  if(m.needs)needs.add(m.needs);
   if(m.sa){sa+=SACOST[m.sa];if(m.sa==='ca')ca=true}
-  const per=m.d/m.h;
-  for(let h=0;h<m.h;h++){
-   n++;let s=Math.max((SCALE[n-1]??10)-off,10);
-   if(m.sa)s=Math.max(s,SAMIN[m.sa]);
-   if(ctx.start==='pp')s=s*0.5;
-   const mult=(!firstDone&&!m.sa&&(ctx.start==='ch'||ctx.start==='pc'))?1.2:1;
-   const d=Math.floor(per*s/100*mult);total+=d;
-   rows.push({n:m.n+(m.h>1?` (${h+1}/${m.h})`:''),hit:n,s,mult,d,sa:!!m.sa});
-   if(n===1&&m.st)off+=m.st;
-  }
-  firstDone=true;
+  if(m.nohit){rows.push({dr:1,n:m.n,c:0,t:'—'});prevSp=!!m.sp;return}
+  k++;
+  let T=0;
+  if(k===1)st1=m.st||0;
+  else T=(st1?st1:(k>=3?10:0))+sumC;
+  if(m.imm&&k>1&&(!m.immSp||prevSp))imm+=m.imm;
+  T=Math.min(T+imm,90);
+  let s=(100-T)*dr*pp;
+  if(m.sa)s=Math.max(s,SAMIN[m.sa]);
+  let mult=1;
+  if(k===1&&!m.sa)mult=m.th?(pc?1.7:1):((ch||pc)?1.2:1);
+  const d=Math.floor(m.d*s/100*mult);
+  rows.push({n:m.n,hit:k,s:Math.round(s*10)/10,mult,d,sa:!!m.sa});
+  if(k>=2)sumC+=Math.max(10,m.c||10);
+  prevSp=!!m.sp;
  });
- return {total,drive,sa,ca,rows,bad};
+ return {total:rows.reduce((a,r)=>a+(r.d||0),0),drive,sa,ca,needs,rows,bad};
 }
 function check(cb,r,ctx){
  const why=[];
@@ -299,6 +319,7 @@ function check(cb,r,ctx){
  if(r.sa>ctx.sa)why.push(`SA${r.sa}本必要`);
  if(r.ca&&ctx.mine>2500)why.push('CAは体力25%以下');
  if(r.sa>3)why.push('SAゲージ超過');
+ if(r.needs.has('denjin')&&!ctx.denjin)why.push('電刃錬気ストック必要');
  return why;
 }
 function stepsHtml(c,steps){
@@ -335,9 +356,9 @@ function render(){
    <div class="h"><span class="nm">${esc(x.cb.name)}</span><span class="dm">${fmt(x.r.total)}</span></div>
    <div class="steps" style="margin:0">${stepsHtml(c,x.cb.steps)}</div>
    <div class="bar"><i style="width:${x.r.total/max*100}%"></i><s style="left:${ctx.opp/max*100}%"></s></div>
-   <div class="tags">${x.ok&&x.kill?'<span class="tg k">KO</span>':''}<span class="tg">${costTxt(x.r)}</span>${x.cb.corner?'<span class="tg">画面端</span>':''}${x.cb.user?'<span class="tg">自作</span>':''}${x.why.map(w=>`<span class="tg x">${esc(w)}</span>`).join('')}</div>
-   <div class="bd"><div class="scroll"><table><thead><tr><th>ヒット</th><th>補正</th><th>ダメージ</th></tr></thead><tbody>
-    ${x.r.rows.map(r=>r.dr?`<tr><td>${esc(r.n)}</td><td>以降 -15%</td><td>ドライブ${r.c}</td></tr>`:`<tr><td>${r.hit}. ${esc(r.n)}</td><td>${r.s}%${r.mult>1?' ×1.2':''}${r.sa?' (SA保証)':''}</td><td>${fmt(r.d)}</td></tr>`).join('')}
+   <div class="tags">${x.ok&&x.kill?'<span class="tg k">KO</span>':''}<span class="tg">${costTxt(x.r)}</span>${x.cb.corner?'<span class="tg">画面端</span>':''}${x.cb.user?'<span class="tg">自作</span>':''}${x.cb.src?`<span class="tg">出典：${esc(x.cb.src)}</span>`:''}${x.why.map(w=>`<span class="tg x">${esc(w)}</span>`).join('')}</div>
+   <div class="bd"><div class="scroll"><table><thead><tr><th>技</th><th>補正</th><th>ダメージ</th></tr></thead><tbody>
+    ${x.r.rows.map(r=>r.dr?`<tr><td>${esc(r.n)}</td><td>${esc(r.t)}</td><td>${r.c?'ドライブ'+r.c:''}</td></tr>`:`<tr><td>${r.hit}. ${esc(r.n)}</td><td>${r.s}%${r.mult>1?' ×'+r.mult:''}${r.sa?' (SA)':''}</td><td>${fmt(r.d)}</td></tr>`).join('')}
    </tbody></table></div>
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><span class="btn ghost" role="button" tabindex="0" data-share="${esc(key)}">共有コードをコピー</span>${x.cb.user?`<span class="btn ghost" role="button" tabindex="0" data-del="${esc(x.cb.id)}">削除</span>`:''}<span class="msg" data-m="${esc(key)}"></span></div></div>
   </button>`}).join('')||'<p class="note">このキャラのコンボはまだありません。</p>';
@@ -354,17 +375,18 @@ function renderBuilder(){
 function syncInputs(){
  const x=state.ctx;
  $('char').innerHTML=Object.entries(BASE).map(([k,v])=>`<option value="${k}">${esc(v.name)}</option>`).join('');
- $('char').value=x.char;$('opp').value=x.opp;$('oppr').value=x.opp;$('drive').value=x.drive;$('sa').value=x.sa;$('mine').value=x.mine;$('bo').checked=x.bo;$('showng').checked=x.showng;
+ $('char').value=x.char;$('opp').value=x.opp;$('oppr').value=x.opp;$('drive').value=x.drive;$('sa').value=x.sa;$('mine').value=x.mine;$('bo').checked=x.bo;$('denjin').checked=!!x.denjin;$('denjinw').hidden=x.char!=='ryu';$('showng').checked=x.showng;
  for(const g of['pos','start'])for(const b of $(g).children)b.setAttribute('aria-pressed',b.dataset.v===x[g]);
 }
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number(v)||a));
-$('char').addEventListener('change',e=>{state.ctx.char=e.target.value;state.draft=[];render()});
+$('char').addEventListener('change',e=>{state.ctx.char=e.target.value;state.draft=[];$('denjinw').hidden=state.ctx.char!=='ryu';render()});
 $('opp').addEventListener('input',e=>{state.ctx.opp=clamp(e.target.value,1,10000);$('oppr').value=state.ctx.opp;render()});
 $('oppr').addEventListener('input',e=>{state.ctx.opp=clamp(e.target.value,1,10000);$('opp').value=state.ctx.opp;render()});
 $('drive').addEventListener('change',e=>{state.ctx.drive=+e.target.value;render()});
 $('sa').addEventListener('change',e=>{state.ctx.sa=+e.target.value;render()});
 $('mine').addEventListener('input',e=>{state.ctx.mine=clamp(e.target.value,1,10000);render()});
 $('bo').addEventListener('change',e=>{state.ctx.bo=e.target.checked;render()});
+$('denjin').addEventListener('change',e=>{state.ctx.denjin=e.target.checked;render()});
 $('showng').addEventListener('change',e=>{state.ctx.showng=e.target.checked;render()});
 for(const g of['pos','start'])$(g).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;state.ctx[g]=b.dataset.v;for(const o of $(g).children)o.setAttribute('aria-pressed',o===b);render()});
 
@@ -395,8 +417,8 @@ $('save').addEventListener('click',()=>{
 });
 $('madd').addEventListener('click',()=>{
  const c=state.ctx.char,n=$('mname').value.trim();if(!n){$('mmsg').textContent='技名を入れてください';return}
- const t=$('mtype').value,o={};if(t==='od')o.od=1;else if(t)o.sa=t==='ca'?'ca':+t;const st=+$('mst').value;if(st)o.st=st;
- (saved.moves[c]=saved.moves[c]||[]).push(M('m'+Date.now(),n.slice(0,30),clamp($('mdmg').value,1,9999),clamp($('mhits').value,1,20),o));
+ const t=$('mtype').value,o={};if(t==='od')o.od=1;else if(t)o.sa=t==='ca'?'ca':+t;const st=+$('mst').value;if(st)o.st=st;const cc=+$('mc').value;if(cc)o.c=cc;if(t==='3'||t==='ca'){o.imm=10;o.immSp=1}if(!t||t==='od')o.sp=1;
+ (saved.moves[c]=saved.moves[c]||[]).push(M('m'+Date.now(),n.slice(0,30),clamp($('mdmg').value,1,9999),o));
  $('mname').value='';$('mmsg').textContent=`「${n}」を${BASE[c].name}の技に追加しました`;render();
 });
 $('impb').addEventListener('click',()=>{
@@ -408,9 +430,9 @@ $('impb').addEventListener('click',()=>{
   const c=o.char,map={};
   for(const m of (Array.isArray(o.moves)?o.moves:[])){
    if(typeof m.id!=='string'||typeof m.n!=='string')continue;
-   const d=clamp(m.d,1,9999),h=clamp(m.h,1,20),sa=[1,2,3,'ca'].includes(m.sa)?m.sa:undefined;
-   let ex=moves(c).find(x=>x.id===m.id&&x.d===d&&x.h===h&&x.n===m.n);
-   if(!ex){ex=M('m'+Date.now()+Math.random().toString(36).slice(2,6),m.n.slice(0,30),d,h,{...(m.od?{od:1}:{}),...(sa?{sa}:{}),...(m.st?{st:clamp(m.st,0,50)}:{})});(saved.moves[c]=saved.moves[c]||[]).push(ex)}
+   const d=m.nohit?0:clamp(m.d,1,9999),sa=[1,2,3,'ca'].includes(m.sa)?m.sa:undefined;
+   let ex=moves(c).find(x=>x.id===m.id&&x.d===d&&x.n===m.n);
+   if(!ex){const o={};for(const f of['od','sp','nohit','th','immSp'])if(m[f])o[f]=1;for(const f of['st','c','imm'])if(m[f])o[f]=clamp(m[f],0,90);if(sa)o.sa=sa;ex=M('m'+Date.now()+Math.random().toString(36).slice(2,6),m.n.slice(0,30),d,o);(saved.moves[c]=saved.moves[c]||[]).push(ex)}
    map[m.id]=ex.id;
   }
   const steps=o.steps.map(s=>s==='DR'?'DR':(map[s]||(mv(c,s)?s:null)));
