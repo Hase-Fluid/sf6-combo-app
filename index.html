@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>スト6コンボ判定</title>
+<meta name="claude:search" content="ストリートファイター6向けのコンボ判定ツール。キャラ、相手の残り体力、ドライブゲージ、SAゲージ、画面端やカウンターなどの状況を入れると、補正込みのダメージ順にコンボを並べ、倒しきれるかを判定する。体力ゲージ風の表示と、コンボを自作して共有コードでやり取りする機能がある。格ゲーのダメージ計算機、コンボ電卓。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+1p:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#140a0c);--ink:light-dark(#141012,#f3eeee);--sub:light-dark(#5d5458,#b8aeb1);
+--red:#8f0d1c;--red2:light-dark(#fbe9ea,#2a1216);--line:light-dark(#e3dcde,#3a2a2e);
+--yel:#ffd400;--hp:#f2c200;--dmg:#e8361f;--panel:light-dark(#f7f4f4,#1d1114);--off:light-dark(#9a9094,#7d7175)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS 1p","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Dela Gothic One","M PLUS 1p",sans-serif;font-weight:400;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,5vw,48px)}h2{font-size:clamp(22px,3vw,30px);margin-bottom:14px}
+.band{padding-block:clamp(22px,3.5vw,48px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--red);color:#fff}
+header p{margin:8px 0 0;color:#f4d6d9;max-width:60ch}
+.top{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
+.ctl{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:14px}
+label{display:grid;gap:4px;font-weight:700;font-size:14px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+input,select,textarea,button{font:inherit;font-size:16px}
+input[type=number],select,textarea,input[type=text]{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--red)}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 auto;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer;font-weight:700;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.chk{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;min-height:44px}
+.chk input{width:22px;height:22px;accent-color:var(--red)}
+.btn{min-height:44px;padding:8px 16px;border-radius:8px;border:0;background:var(--red);color:#fff;font-weight:800;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.verdict{display:grid;gap:12px}
+.vk{font-size:clamp(34px,6vw,60px)}
+.kill .vk{color:var(--dmg)}
+.vsub{color:var(--sub);font-size:15px}
+.gauge{position:relative;height:42px;border:3px solid var(--ink);border-radius:6px;background:light-dark(#2a2326,#000);overflow:hidden;transform:scaleX(-1)}
+.gauge div{position:absolute;top:0;bottom:0;left:0}
+.g-hp{background:linear-gradient(var(--yel),var(--hp))}
+.g-d{background:repeating-linear-gradient(45deg,var(--dmg) 0 8px,#ff6a4f 8px 16px)}
+.gl{display:flex;justify-content:space-between;font-weight:800;font-size:14px;color:var(--sub)}
+.best{border-left:6px solid var(--dmg);background:var(--red2);padding:12px 14px;border-radius:0 10px 10px 0}
+.best b{font-size:18px}
+.steps{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px}
+.st{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:1px 7px;font-weight:700;font-size:14px;white-space:nowrap}
+.st.dr{background:#0f7a43;color:#fff;border-color:#0f7a43}
+.st.sa{background:var(--red);color:#fff;border-color:var(--red)}
+.ar{color:var(--off);font-size:13px}
+.list{display:grid;gap:8px;margin-top:10px}
+.cb{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);cursor:pointer;display:grid;gap:6px;text-align:left;color:var(--ink);width:100%}
+.cb.ng{opacity:.55}
+.cb .h{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;justify-content:space-between}
+.cb .nm{font-weight:800}
+.cb .dm{font-family:"Dela Gothic One",sans-serif;font-size:22px}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;position:relative}
+.bar i{display:block;height:100%;background:var(--off)}
+.cb.k .bar i{background:var(--dmg)}
+.bar s{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.tags{display:flex;flex-wrap:wrap;gap:5px;font-size:13px}
+.tg{padding:1px 8px;border-radius:99px;border:1px solid var(--line);font-weight:700}
+.tg.k{background:var(--dmg);color:#fff;border-color:var(--dmg)}
+.tg.x{color:var(--dmg);border-color:var(--dmg)}
+.bd{display:none;font-size:14px}
+.cb.open .bd{display:block}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+td,th{padding:4px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+td:first-child,th:first-child{text-align:left}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.sec2{background:var(--panel);border-top:1px solid var(--line)}
+.bgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px}
+@media(max-width:820px){.bgrid{grid-template-columns:minmax(0,1fr)}}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:40px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-weight:700;cursor:pointer;font-size:15px}
+.chips button.dr{background:#0f7a43;color:#fff;border-color:#0f7a43}
+.chips button.sa{border-color:var(--red);color:var(--red)}
+:root[data-theme=dark] .chips button.sa{color:#ff8a95}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .chips button.sa{color:#ff8a95}}
+.draft{min-height:52px;border:2px dashed var(--line);border-radius:10px;padding:8px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px;align-content:start}
+.note{font-size:13px;color:var(--sub)}
+.msg{font-weight:700;font-size:14px;min-height:1.4em}
+.rules{columns:2 300px;column-gap:32px}
+.rules li{break-inside:avoid;margin-bottom:6px}
+footer{border-top:1px solid var(--line)}
+a{color:inherit}
+details summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:center}
+@media(prefers-reduced-motion:no-preference){.g-d,.g-hp{transition:width .25s}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <h1>スト6コンボ判定</h1>
+    <p>状況を入れると、補正込みダメージでコンボを並べて「倒しきれるか」を判定します。</p>
+  </div>
+</header>
+
+<main>
+<section class="band">
+ <div class="wrap top">
+  <form class="ctl" id="ctx" onsubmit="return false">
+    <label>使うキャラ
+      <select id="char"></select>
+    </label>
+    <label>相手の残り体力 <span id="hpv" class="note"></span>
+      <input type="number" id="opp" min="1" max="10000" step="10" value="3800">
+      <input type="range" id="oppr" min="1" max="10000" step="10" value="3800" aria-label="相手の残り体力スライダー">
+    </label>
+    <div class="row2">
+      <label>ドライブ（本）
+        <select id="drive"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option></select>
+      </label>
+      <label>SAゲージ（本）
+        <select id="sa"><option>0</option><option>1</option><option>2</option><option selected>3</option></select>
+      </label>
+    </div>
+    <label>自分の残り体力（CA判定用）
+      <input type="number" id="mine" min="1" max="10000" step="10" value="6000">
+    </label>
+    <div>
+      <div style="font-weight:700;font-size:14px;margin-bottom:4px">位置</div>
+      <div class="seg" id="pos"><button type="button" data-v="mid" aria-pressed="true">中央</button><button type="button" data-v="corner" aria-pressed="false">画面端</button></div>
+    </div>
+    <div>
+      <div style="font-weight:700;font-size:14px;margin-bottom:4px">始動の状況</div>
+      <div class="seg" id="start"><button type="button" data-v="hit" aria-pressed="true">通常ヒット</button><button type="button" data-v="ch" aria-pressed="false">カウンター</button><button type="button" data-v="pc" aria-pressed="false">パニカン</button><button type="button" data-v="pp" aria-pressed="false">パリィ後</button></div>
+    </div>
+    <label class="chk"><input type="checkbox" id="bo"> 自分がバーンアウト中</label>
+  </form>
+
+  <div class="verdict" id="verdict" aria-live="polite"></div>
+ </div>
+</section>
+
+<section class="band" style="padding-top:0">
+ <div class="wrap">
+  <div class="tools">
+    <h2 style="margin:0">コンボ一覧</h2>
+    <label class="chk"><input type="checkbox" id="showng" checked> 今は使えないコンボも表示</label>
+  </div>
+  <p class="note">数値はサンプルです。ゲーム内トレーニングモードの表示ダメージで確認・修正してください。行を押すと1ヒットごとの補正が見られます。</p>
+  <div class="list" id="list"></div>
+ </div>
+</section>
+
+<section class="band sec2" id="make">
+ <div class="wrap">
+  <h2>コンボを作る・共有する</h2>
+  <div class="bgrid">
+   <div class="card">
+     <div class="note">技を順番に押して並べます。DRはドライブラッシュ（最初に置くと生DR、途中に置くとキャンセルDR）。</div>
+     <div class="chips" id="chips"></div>
+     <div class="draft" id="draft"></div>
+     <div class="tools">
+       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" type="button" id="undo">1つ戻す</button><button class="btn ghost" type="button" id="clr">クリア</button></div>
+       <div id="dprev" class="big" style="font-size:24px"></div>
+     </div>
+     <label>コンボ名（空なら技の並び）<input type="text" id="dname" maxlength="60"></label>
+     <label class="chk"><input type="checkbox" id="dcorner"> 画面端限定</label>
+     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="save">保存して一覧に追加</button></div>
+     <div class="msg" id="smsg"></div>
+   </div>
+   <div style="display:grid;gap:16px;align-content:start">
+    <div class="card">
+      <b>技を追加</b>
+      <div class="note">トレモで見たダメージを入れると、このキャラの技ボタンに加わります。</div>
+      <label>技名<input type="text" id="mname" maxlength="30" placeholder="例：OD上段足刀蹴り"></label>
+      <div class="row2">
+        <label>ダメージ<input type="number" id="mdmg" min="1" max="9999" value="1000"></label>
+        <label>ヒット数<input type="number" id="mhits" min="1" max="20" value="1"></label>
+      </div>
+      <div class="row2">
+        <label>種類<select id="mtype"><option value="">通常技・必殺技</option><option value="od">OD技（ドライブ2本）</option><option value="1">SA1</option><option value="2">SA2</option><option value="3">SA3</option><option value="ca">CA</option></select></label>
+        <label>始動補正<select id="mst"><option value="0">なし</option><option value="20">20%</option><option value="10">10%</option></select></label>
+      </div>
+      <button class="btn ghost" type="button" id="madd">技を追加</button>
+      <div class="msg" id="mmsg"></div>
+    </div>
+    <div class="card">
+      <b>共有コード</b>
+      <div class="note">一覧の行を開くと「共有コードをコピー」が出ます。もらったコードはここに貼って取り込めます。</div>
+      <textarea id="imp" rows="3" placeholder="共有コードを貼り付け"></textarea>
+      <button class="btn ghost" type="button" id="impb">取り込む</button>
+      <div class="msg" id="imsg"></div>
+    </div>
+   </div>
+  </div>
+ </div>
+</section>
+</main>
+
+<footer class="band">
+ <div class="wrap">
+  <h2>計算ルール（試作版）</h2>
+  <ul class="rules">
+   <li>コンボ補正：1・2ヒット目100%、以降80→70→60→50→40→30→20→10%（最低10%）。</li>
+   <li>始動補正：弱攻撃など始動補正つきの技から始めると、2ヒット目以降の補正が20%追加。</li>
+   <li>ドライブラッシュ：生DRもキャンセルDRも、それ以降のヒットに15%追加。コストは生DRが1本、キャンセルDRが3本。</li>
+   <li>OD技はドライブ2本。バーンアウト中はドライブを使うコンボを除外。</li>
+   <li>カウンターとパニッシュカウンター：始動技のダメージが120%（SA・CAは対象外）。</li>
+   <li>パーフェクトパリィ後の反撃：全体に50%の補正。</li>
+   <li>SAの最低保証：SA1は30%、SA2は40%、SA3とCAは50%。CAは自分の体力が25%以下のときだけ使える。</li>
+   <li>多段技はダメージをヒット数で均等に割って計算（実際の配分とは少しずれる）。</li>
+  </ul>
+  <p class="note">参考：<a href="https://diamondlobby.com/street-fighter-6/how-scaling-works-sf6/">How scaling works in SF6 (DiamondLobby)</a>、<a href="https://scrapbox.io/1cc/%E9%81%8A%E6%88%B2%E6%A9%9F%E5%88%B6(%E5%BF%AB%E6%89%93%E6%97%8B%E9%A2%A86)">遊戲機制（快打旋風6）</a>。ファン制作の非公式ツールです。技のダメージ値は試作用のサンプルで、公式の数値ではありません。</p>
+ </div>
+</footer>
+
+<script>
+{
+const SCALE=[100,100,80,70,60,50,40,30,20,10];
+const SAMIN={1:30,2:40,3:50,ca:50};
+const SACOST={1:1,2:2,3:3,ca:3};
+const M=(id,n,d,h=1,o={})=>({id,n,d,h,...o});
+const BASE={
+ ryu:{name:'リュウ',moves:[
+  M('lp2','2LP',300,1,{st:20}),M('lp5','5LP',300,1,{st:20}),M('lk2','2LK',200,1,{st:20}),
+  M('mp5','5MP',600),M('mp2','2MP',600),M('mk2','2MK',500),M('hp5','5HP',800),M('hp2','2HP',900),M('hk5','5HK',900),
+  M('hado','H波動拳',600),M('tatsu','H竜巻旋風脚',1100,2),M('shoL','L昇龍拳',1200),M('shoH','H昇龍拳',1400),M('sokuto','H上段足刀蹴り',1000),
+  M('hadoOD','OD波動拳',1000,2,{od:1}),M('tatsuOD','OD竜巻旋風脚',1300,3,{od:1}),M('shoOD','OD昇龍拳',1500,2,{od:1}),
+  M('sa1','真空波動拳',2000,5,{sa:1}),M('sa2','真・波掌撃',2600,1,{sa:2}),M('sa3','真・昇龍拳',4000,3,{sa:3}),M('ca','真・昇龍拳(CA)',4500,3,{sa:'ca'})],
+  combos:[
+  {id:'r1',name:'中足波動',steps:['mk2','hado']},
+  {id:'r2',name:'大P竜巻',steps:['hp5','tatsu']},
+  {id:'r3',name:'弱刻み昇龍',steps:['lk2','lp2','lp5','shoL']},
+  {id:'r4',name:'中足DR昇龍',steps:['mk2','DR','hp5','mp2','shoH']},
+  {id:'r5',name:'大P昇龍SA3',steps:['hp5','shoH','sa3']},
+  {id:'r6',name:'中足波動SA1',steps:['mk2','hado','sa1']},
+  {id:'r7',name:'中足DR昇龍SA3',steps:['mk2','DR','hp5','mp2','shoH','sa3']},
+  {id:'r8',name:'端OD竜巻拾い',steps:['hp5','tatsuOD','shoH'],corner:1},
+  {id:'r9',name:'端OD竜巻SA3',steps:['hp5','tatsuOD','shoH','sa3'],corner:1},
+  {id:'r10',name:'大P昇龍CA',steps:['hp5','shoH','ca']},
+  {id:'r11',name:'生DR大P昇龍',steps:['DR','hp5','mp2','shoH']}]},
+ ken:{name:'ケン',moves:[
+  M('lp2','2LP',300,1,{st:20}),M('lp5','5LP',300,1,{st:20}),M('lk2','2LK',200,1,{st:20}),
+  M('mp5','5MP',600),M('mk2','2MK',500),M('hp5','5HP',800),M('hk5','5HK',900),
+  M('hado','H波動拳',600),M('tatsu','H竜巻旋風脚',1200,3),M('shoL','L昇龍拳',1100),M('shoH','H昇龍拳',1400,2),M('jinrai','H迅雷脚',1000,1),
+  M('tatsuOD','OD竜巻旋風脚',1400,3,{od:1}),M('shoOD','OD昇龍拳',1600,2,{od:1}),
+  M('sa1','SA1',2000,4,{sa:1}),M('sa2','SA2',2500,5,{sa:2}),M('sa3','神龍拳',4000,5,{sa:3}),M('ca','神龍拳(CA)',4500,5,{sa:'ca'})],
+  combos:[
+  {id:'k1',name:'中足竜巻',steps:['mk2','tatsu']},
+  {id:'k2',name:'大P昇龍',steps:['hp5','shoH']},
+  {id:'k3',name:'弱刻み竜巻',steps:['lk2','lp2','lp5','tatsu']},
+  {id:'k4',name:'中足DR昇龍',steps:['mk2','DR','hp5','mp5','shoH']},
+  {id:'k5',name:'大P昇龍SA3',steps:['hp5','shoH','sa3']},
+  {id:'k6',name:'中足DR昇龍SA3',steps:['mk2','DR','hp5','mp5','shoH','sa3']},
+  {id:'k7',name:'端OD竜巻昇龍',steps:['hp5','tatsuOD','shoH'],corner:1},
+  {id:'k8',name:'端OD竜巻SA3',steps:['hp5','tatsuOD','shoH','sa3'],corner:1},
+  {id:'k9',name:'大P迅雷SA1',steps:['hp5','jinrai','sa1']},
+  {id:'k10',name:'大P昇龍CA',steps:['hp5','shoH','ca']}]}
+};
+const KEY='sf6combo.v1';
+let saved={moves:{},combos:[]};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s==='object'){saved.moves=s.moves||{};saved.combos=Array.isArray(s.combos)?s.combos:[];if(s.ctx)var savedCtx=s.ctx}}catch(e){}
+let state={ctx:Object.assign({char:'ryu',opp:3800,drive:6,sa:3,mine:6000,pos:'mid',start:'hit',bo:false,showng:true},savedCtx||{}),draft:[],open:null};
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify({moves:saved.moves,combos:saved.combos,ctx:state.ctx}))}catch(e){}};
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('ja-JP');
+const moves=c=>[...BASE[c].moves,...(saved.moves[c]||[])];
+const mv=(c,id)=>moves(c).find(m=>m.id===id);
+const combos=c=>[...BASE[c].combos,...saved.combos.filter(x=>x.char===c).map(x=>({...x,user:1}))];
+
+function calc(c,steps,ctx){
+ let n=0,off=0,total=0,drive=0,sa=0,ca=false,rows=[],firstDone=false,bad=null;
+ steps.forEach((id,i)=>{
+  if(id==='DR'){const raw=i===0;drive+=raw?1:3;off+=15;rows.push({dr:1,n:raw?'生ドライブラッシュ':'DRキャンセル',c:raw?1:3});return}
+  const m=mv(c,id);if(!m){bad='不明な技';return}
+  if(m.od)drive+=2;
+  if(m.sa){sa+=SACOST[m.sa];if(m.sa==='ca')ca=true}
+  const per=m.d/m.h;
+  for(let h=0;h<m.h;h++){
+   n++;let s=Math.max((SCALE[n-1]??10)-off,10);
+   if(m.sa)s=Math.max(s,SAMIN[m.sa]);
+   if(ctx.start==='pp')s=s*0.5;
+   const mult=(!firstDone&&!m.sa&&(ctx.start==='ch'||ctx.start==='pc'))?1.2:1;
+   const d=Math.floor(per*s/100*mult);total+=d;
+   rows.push({n:m.n+(m.h>1?` (${h+1}/${m.h})`:''),hit:n,s,mult,d,sa:!!m.sa});
+   if(n===1&&m.st)off+=m.st;
+  }
+  firstDone=true;
+ });
+ return {total,drive,sa,ca,rows,bad};
+}
+function check(cb,r,ctx){
+ const why=[];
+ if(cb.corner&&ctx.pos!=='corner')why.push('画面端限定');
+ if(ctx.bo&&r.drive>0)why.push('バーンアウト中');
+ else if(r.drive>ctx.drive)why.push(`ドライブ${r.drive}本必要`);
+ if(r.sa>ctx.sa)why.push(`SA${r.sa}本必要`);
+ if(r.ca&&ctx.mine>2500)why.push('CAは体力25%以下');
+ if(r.sa>3)why.push('SAゲージ超過');
+ return why;
+}
+function stepsHtml(c,steps){
+ return steps.map(id=>{
+  if(id==='DR')return '<span class="st dr">DR</span>';
+  const m=mv(c,id);return `<span class="st${m&&m.sa?' sa':''}">${esc(m?m.n:'?')}</span>`;
+ }).join('<span class="ar">›</span>');
+}
+const costTxt=r=>[r.drive?`ドライブ${r.drive}`:'',r.sa?`SA${r.sa}`:'',(!r.drive&&!r.sa)?'ゲージ不要':''].filter(Boolean).join('・');
+
+function render(){
+ const ctx=state.ctx,c=ctx.char;
+ $('hpv').textContent=`${Math.round(ctx.opp/100)}%`;
+ const all=combos(c).map(cb=>{const r=calc(c,cb.steps,ctx);const why=check(cb,r,ctx);return {cb,r,why,ok:!why.length&&!r.bad,kill:r.total>=ctx.opp}}).sort((a,b)=>b.r.total-a.r.total);
+ const ok=all.filter(x=>x.ok);
+ const kills=ok.filter(x=>x.kill).sort((a,b)=>(a.r.drive+a.r.sa*2)-(b.r.drive+b.r.sa*2)||a.r.total-b.r.total);
+ const top=ok[0];
+ const pick=kills[0]||top;
+ const v=$('verdict');
+ v.className='verdict'+(kills.length?' kill':'');
+ const hpPct=ctx.opp/100,dPct=pick?Math.min(pick.r.total,ctx.opp)/100:0;
+ v.innerHTML=`
+  <div class="vk big">${kills.length?'倒しきれる':'倒しきれない'}</div>
+  <div class="vsub">${kills.length?`使えるコンボ${ok.length}本のうち${kills.length}本でKO。いちばんゲージが軽いものを表示。`:ok.length?`最大${fmt(top.r.total)}ダメージで、残り${fmt(ctx.opp-top.r.total)}。`:'今の条件で使えるコンボがありません。'}</div>
+  <div class="gl"><span>0</span><span>相手の体力 ${fmt(ctx.opp)} / 10,000</span></div>
+  <div class="gauge" role="img" aria-label="相手の体力ゲージ"><div class="g-hp" style="width:${hpPct}%"></div><div class="g-d" style="left:${hpPct-dPct}%;width:${dPct}%"></div></div>
+  ${pick?`<div class="best"><b>${esc(pick.cb.name)}</b>　<span class="big" style="font-size:22px">${fmt(pick.r.total)}</span>
+   <div class="steps">${stepsHtml(c,pick.cb.steps)}</div>
+   <div class="note" style="margin-top:6px">${costTxt(pick.r)}${kills.length&&top&&top!==pick?`　／ 最大ダメージは「${esc(top.cb.name)}」${fmt(top.r.total)}`:''}</div></div>`:''}`;
+ const max=Math.max(ctx.opp,...all.map(x=>x.r.total),1);
+ $('list').innerHTML=all.filter(x=>ctx.showng||x.ok).map(x=>{
+  const key=(x.cb.user?'u:':'b:')+x.cb.id;
+  return `<button type="button" class="cb${x.ok?'':' ng'}${x.ok&&x.kill?' k':''}${state.open===key?' open':''}" data-k="${esc(key)}">
+   <div class="h"><span class="nm">${esc(x.cb.name)}</span><span class="dm">${fmt(x.r.total)}</span></div>
+   <div class="steps" style="margin:0">${stepsHtml(c,x.cb.steps)}</div>
+   <div class="bar"><i style="width:${x.r.total/max*100}%"></i><s style="left:${ctx.opp/max*100}%"></s></div>
+   <div class="tags">${x.ok&&x.kill?'<span class="tg k">KO</span>':''}<span class="tg">${costTxt(x.r)}</span>${x.cb.corner?'<span class="tg">画面端</span>':''}${x.cb.user?'<span class="tg">自作</span>':''}${x.why.map(w=>`<span class="tg x">${esc(w)}</span>`).join('')}</div>
+   <div class="bd"><div class="scroll"><table><thead><tr><th>ヒット</th><th>補正</th><th>ダメージ</th></tr></thead><tbody>
+    ${x.r.rows.map(r=>r.dr?`<tr><td>${esc(r.n)}</td><td>以降 -15%</td><td>ドライブ${r.c}</td></tr>`:`<tr><td>${r.hit}. ${esc(r.n)}</td><td>${r.s}%${r.mult>1?' ×1.2':''}${r.sa?' (SA保証)':''}</td><td>${fmt(r.d)}</td></tr>`).join('')}
+   </tbody></table></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><span class="btn ghost" role="button" tabindex="0" data-share="${esc(key)}">共有コードをコピー</span>${x.cb.user?`<span class="btn ghost" role="button" tabindex="0" data-del="${esc(x.cb.id)}">削除</span>`:''}<span class="msg" data-m="${esc(key)}"></span></div></div>
+  </button>`}).join('')||'<p class="note">このキャラのコンボはまだありません。</p>';
+ renderBuilder();
+ persist();
+ window.claude?.hot?.snapshot?.(()=>state);
+}
+function renderBuilder(){
+ const c=state.ctx.char;
+ $('chips').innerHTML='<button type="button" class="dr" data-mv="DR">DR</button>'+moves(c).map(m=>`<button type="button" class="${m.sa?'sa':''}" data-mv="${esc(m.id)}">${esc(m.n)}</button>`).join('');
+ $('draft').innerHTML=state.draft.length?stepsHtml(c,state.draft):'<span class="note">ここに技が並びます</span>';
+ $('dprev').textContent=state.draft.length?fmt(calc(c,state.draft,state.ctx).total):'';
+}
+function syncInputs(){
+ const x=state.ctx;
+ $('char').innerHTML=Object.entries(BASE).map(([k,v])=>`<option value="${k}">${esc(v.name)}</option>`).join('');
+ $('char').value=x.char;$('opp').value=x.opp;$('oppr').value=x.opp;$('drive').value=x.drive;$('sa').value=x.sa;$('mine').value=x.mine;$('bo').checked=x.bo;$('showng').checked=x.showng;
+ for(const g of['pos','start'])for(const b of $(g).children)b.setAttribute('aria-pressed',b.dataset.v===x[g]);
+}
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number(v)||a));
+$('char').addEventListener('change',e=>{state.ctx.char=e.target.value;state.draft=[];render()});
+$('opp').addEventListener('input',e=>{state.ctx.opp=clamp(e.target.value,1,10000);$('oppr').value=state.ctx.opp;render()});
+$('oppr').addEventListener('input',e=>{state.ctx.opp=clamp(e.target.value,1,10000);$('opp').value=state.ctx.opp;render()});
+$('drive').addEventListener('change',e=>{state.ctx.drive=+e.target.value;render()});
+$('sa').addEventListener('change',e=>{state.ctx.sa=+e.target.value;render()});
+$('mine').addEventListener('input',e=>{state.ctx.mine=clamp(e.target.value,1,10000);render()});
+$('bo').addEventListener('change',e=>{state.ctx.bo=e.target.checked;render()});
+$('showng').addEventListener('change',e=>{state.ctx.showng=e.target.checked;render()});
+for(const g of['pos','start'])$(g).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;state.ctx[g]=b.dataset.v;for(const o of $(g).children)o.setAttribute('aria-pressed',o===b);render()});
+
+const encode=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+const decode=s=>JSON.parse(decodeURIComponent(escape(atob(s.trim()))));
+function shareCode(key){
+ const c=state.ctx.char,[t,id]=[key.slice(0,2),key.slice(2)];
+ const cb=combos(c).find(x=>(x.user?'u:':'b:')+x.id===key);if(!cb)return '';
+ const used=[...new Set(cb.steps)].filter(s=>s!=='DR').map(s=>mv(c,s)).filter(Boolean);
+ return 'SF6C1:'+encode({char:c,name:cb.name,steps:cb.steps,corner:cb.corner?1:0,moves:used});
+}
+$('list').addEventListener('click',async e=>{
+ const sh=e.target.closest('[data-share]'),del=e.target.closest('[data-del]');
+ if(sh){e.stopPropagation();const code=shareCode(sh.dataset.share);const m=document.querySelector(`[data-m="${CSS.escape(sh.dataset.share)}"]`);
+  try{await navigator.clipboard.writeText(code);m.textContent='コピーしました'}catch(err){m.textContent='コピーできませんでした。下の取り込み欄に表示します';$('imp').value=code}return}
+ if(del){e.stopPropagation();saved.combos=saved.combos.filter(x=>x.id!==del.dataset.del);render();return}
+ const b=e.target.closest('.cb');if(!b)return;state.open=state.open===b.dataset.k?null:b.dataset.k;render();
+});
+$('list').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-share],[data-del]')){e.preventDefault();e.target.click()}});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-mv]');if(!b)return;if(state.draft.length<40)state.draft.push(b.dataset.mv);render()});
+$('undo').addEventListener('click',()=>{state.draft.pop();render()});
+$('clr').addEventListener('click',()=>{state.draft=[];render()});
+$('save').addEventListener('click',()=>{
+ const c=state.ctx.char;if(!state.draft.length){$('smsg').textContent='技を1つ以上並べてください';return}
+ const name=$('dname').value.trim()||state.draft.map(id=>id==='DR'?'DR':mv(c,id)?.n).join('>');
+ saved.combos.push({id:'u'+Date.now(),char:c,name:name.slice(0,60),steps:[...state.draft],corner:$('dcorner').checked?1:0});
+ state.draft=[];$('dname').value='';$('dcorner').checked=false;$('smsg').textContent=`「${name}」を追加しました`;render();
+});
+$('madd').addEventListener('click',()=>{
+ const c=state.ctx.char,n=$('mname').value.trim();if(!n){$('mmsg').textContent='技名を入れてください';return}
+ const t=$('mtype').value,o={};if(t==='od')o.od=1;else if(t)o.sa=t==='ca'?'ca':+t;const st=+$('mst').value;if(st)o.st=st;
+ (saved.moves[c]=saved.moves[c]||[]).push(M('m'+Date.now(),n.slice(0,30),clamp($('mdmg').value,1,9999),clamp($('mhits').value,1,20),o));
+ $('mname').value='';$('mmsg').textContent=`「${n}」を${BASE[c].name}の技に追加しました`;render();
+});
+$('impb').addEventListener('click',()=>{
+ const raw=$('imp').value.trim();const im=$('imsg');
+ try{
+  if(!raw.startsWith('SF6C1:'))throw 0;
+  const o=decode(raw.slice(6));
+  if(!BASE[o.char]||!Array.isArray(o.steps)||!o.steps.length||o.steps.length>40)throw 0;
+  const c=o.char,map={};
+  for(const m of (Array.isArray(o.moves)?o.moves:[])){
+   if(typeof m.id!=='string'||typeof m.n!=='string')continue;
+   const d=clamp(m.d,1,9999),h=clamp(m.h,1,20),sa=[1,2,3,'ca'].includes(m.sa)?m.sa:undefined;
+   let ex=moves(c).find(x=>x.id===m.id&&x.d===d&&x.h===h&&x.n===m.n);
+   if(!ex){ex=M('m'+Date.now()+Math.random().toString(36).slice(2,6),m.n.slice(0,30),d,h,{...(m.od?{od:1}:{}),...(sa?{sa}:{}),...(m.st?{st:clamp(m.st,0,50)}:{})});(saved.moves[c]=saved.moves[c]||[]).push(ex)}
+   map[m.id]=ex.id;
+  }
+  const steps=o.steps.map(s=>s==='DR'?'DR':(map[s]||(mv(c,s)?s:null)));
+  if(steps.includes(null))throw 0;
+  const name=String(o.name||'共有コンボ').slice(0,60);
+  saved.combos.push({id:'u'+Date.now(),char:c,name,steps,corner:o.corner?1:0});
+  state.ctx.char=c;$('imp').value='';im.textContent=`「${name}」（${BASE[c].name}）を取り込みました`;syncInputs();render();
+ }catch(err){im.textContent='共有コードを読めませんでした'}
+});
+
+const start=d=>{if(d&&d.ctx){state=Object.assign(state,d)}syncInputs();render()};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
