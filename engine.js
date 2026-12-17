@@ -192,3 +192,80 @@ function generate(moves,ctx,opt={}){
 
 root.SF6Engine={prepare,attachFrames,damage,generate,SAMIN,SACOST};
 })(typeof window!=='undefined'?window:globalThis);
+
+// 表記からルートを読む（例：「中足＞ラッシュ＞立ち強P＞ODマシンガンアッパー＞SA3」）
+(function(root){
+const E=root.SF6Engine;
+const Z=s=>s.normalize('NFKC').replace(/\s+/g,'');
+const STR={'弱':'弱','中':'中','強':'強','L':'弱','M':'中','H':'強','小':'弱','大':'強'};
+function normalTok(t){
+  t=Z(t);
+  const alias={'中足':'しゃがみ中K','大足':'しゃがみ強K','小足':'しゃがみ弱K','中P':null};
+  if(alias[t])return alias[t];
+  let m=t.match(/^(屈|しゃがみ|2|立ち|立|5|近|遠)?(弱|中|強|小|大|L|M|H)(P|K|パンチ|キック)$/i);
+  if(m){const pos=/屈|しゃがみ|2/.test(m[1]||'')?'しゃがみ':'立ち';const s=STR[m[2].toUpperCase()]||STR[m[2]];const b=/P|パンチ/i.test(m[3])?'P':'K';return pos+s+b}
+  m=t.match(/^(j|J|ジャンプ|垂直J|前J)(弱|中|強|L|M|H)(P|K)$/);
+  if(m)return 'ジャンプ'+(STR[m[2]])+m[3];
+  return null;
+}
+function parseRoute(text,moves){
+  const toks=String(text).split(/[>＞→⇒、,]|\s>\s/).map(s=>s.trim()).filter(Boolean);
+  const steps=[];let dr=false,raw=false,miss=[];
+  for(let tok of toks){
+    const t=Z(tok);
+    if(/^(生ラッシュ|生DR|ドライブラッシュ始動)$/i.test(t)){raw=true;continue}
+    if(/^(ラッシュ|DR|キャンセルラッシュ|CR|DRC|パリィラッシュ)$/i.test(t)){dr=true;continue}
+    let cand=null;
+    const nt=normalTok(t);
+    if(nt)cand=moves.find(m=>Z(m.n).startsWith(nt));
+    if(!cand){
+      const sa=t.match(/^(SA[123]|CA)/i);
+      if(sa)cand=moves.find(m=>m.sa&&Z(m.n).toUpperCase().startsWith(sa[1].toUpperCase()));
+    }
+    if(!cand){
+      // 必殺技：強さ＋名前の部分一致
+      const sm=t.match(/^(OD|EX|弱|中|強|L|M|H)?(.+)$/i);const st=sm[1]?(/OD|EX/i.test(sm[1])?'OD':STR[sm[1].toUpperCase()]||STR[sm[1]]):null;const nm=sm[2];
+      const pool=moves.filter(m=>m.d>0&&Z(m.n).includes(nm));
+      cand=pool.find(m=>st?Z(m.n).startsWith(st):!/^(OD|弱|中|強)/.test(Z(m.n)))||pool.find(m=>st?Z(m.n).startsWith(st):Z(m.n).startsWith('強'))||pool[0]||null;
+    }
+    if(!cand){miss.push(tok);continue}
+    steps.push({m:cand,drBefore:dr&&steps.length>0,raw:raw&&steps.length===0,rawDR:raw&&steps.length===0,how:'x'});dr=false;raw=false;
+  }
+  return {steps,miss};
+}
+// 表記ダメージとの照合：どの始動条件でも一致すれば最新版で成立と判断
+function verifyDamage(steps,stated){
+  const out=[];
+  for(const start of ['hit','ch','pc']){const d=E.damage(steps,{start}).total;out.push({start,d,ok:Math.abs(d-stated)<=Math.max(10,stated*0.005)})}
+  return {match:out.find(x=>x.ok)||null,all:out};
+}
+E.parseRoute=parseRoute;E.verifyDamage=verifyDamage;
+})(typeof window!=='undefined'?window:globalThis);
+
+// 文章からコンボ表記と記載ダメージを拾う（Xの本文、YouTube概要欄など）
+(function(root){
+const E=root.SF6Engine;
+function extractRoutes(text){
+  const out=[];
+  for(let line of String(text).split(/\r?\n/)){
+    line=line.normalize('NFKC').trim();
+    if(!/[>→⇒]/.test(line))continue;
+    let dmg=null;
+    const m=line.match(/(\d{3,5})\s*(?:ダメ(?:ージ)?|dmg|damage)/i)||line.match(/[(（\[【]\s*(\d{3,5})\s*[)）\]】]\s*$/)||line.match(/[:：=]\s*(\d{3,5})\s*$/)||line.match(/\s(\d{3,5})\s*$/);
+    if(m)dmg=+m[1];
+    let route=line.replace(/^\s*(\d{1,2}:\d{2}(?::\d{2})?|[・\-*●■◆▶︎]|\d+[.)．）])\s*/,'').replace(/[(（\[【]?\s*\d{3,5}\s*(ダメ(ージ)?|dmg|damage)?\s*[)）\]】]?\s*$/i,'').trim();
+    route=route.replace(/^[^>→⇒]*?[:：]\s*(?=\S+\s*[>→⇒])/,'').replace(/[:：=\s]+$/,'');
+    out.push({route,dmg,line});
+  }
+  return out;
+}
+// 抽出→解析→照合をまとめて
+function checkText(text,moves){
+  return extractRoutes(text).map(r=>{
+    const p=E.parseRoute(r.route.replace(/→|⇒/g,'>'),moves);
+    const v=r.dmg&&p.steps.length&&!p.miss.length?E.verifyDamage(p.steps,r.dmg):null;
+    return {...r,steps:p.steps,miss:p.miss,verify:v,calc:p.steps.length?E.damage(p.steps,{start:'hit'}).total:null};
+  });
+}
+E.extractRoutes=extractRoutes;E.checkText=checkText;
+})(typeof window!=='undefined'?window:globalThis);

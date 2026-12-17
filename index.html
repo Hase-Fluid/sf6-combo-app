@@ -142,7 +142,7 @@ a{color:inherit}
 <section class="band" style="padding-top:0">
  <div class="wrap">
   <div class="tools"><h2>確認済みコンボ</h2><span class="tg v">2026.12.17版で確認したものだけ</span></div>
-  <p class="note">トレーニングモードで最新版で入ることを確かめたコンボだけを載せます。前のバージョンの情報は載せません。空中お手玉や画面端限定のルートもここに登録します。</p>
+  <p class="note">最新版で入ると確かめられたコンボだけを載せます（記載・表示ダメージと公式データでの計算が一致したもの、または自分で確認したもの）。前のバージョンの情報は載せません。空中お手玉や画面端限定のルートもここに登録します。</p>
   <div class="list" id="vlist"></div>
  </div>
 </section>
@@ -157,9 +157,39 @@ a{color:inherit}
  </div>
 </section>
 
+<section class="band sec2" id="collect">
+ <div class="wrap">
+  <h2 style="margin-bottom:6px">コンボを集める</h2>
+  <p class="note" style="margin:0 0 14px">集めたルートを公式データ（2026.12.17）で計算し、書かれた・映っているダメージと一致したものだけを自動で確認済みにします。手でトレモ検証する必要はありません。</p>
+  <div class="cols">
+   <div class="card">
+     <b>文章から（Xの投稿、YouTubeの概要欄など）</b>
+     <div class="note">コンボ表記とダメージが書かれた文章をそのまま貼ってください。例：「中足＞ラッシュ＞立ち強P＞強マシンガンアッパー＞SA3 4916」</div>
+     <textarea id="ptext" rows="6" placeholder="ここに貼り付け"></textarea>
+     <div class="row2">
+       <label>投稿日<input type="date" id="pdate"></label>
+       <label>投稿のURL（任意）<input type="text" id="purl" inputmode="url" placeholder="https://"></label>
+     </div>
+     <button class="btn" type="button" id="pgo">解析して照合する</button>
+     <div id="pres" class="list"></div>
+   </div>
+   <div class="card">
+     <b>スクショ・自分の動画から</b>
+     <div class="note">トレモのダメージ表示と入力履歴が映った画像か動画を選びます。動画はコンボが終わった場面で止めて「この場面を解析」を押してください。</div>
+     <input type="file" id="pfile" accept="image/*,video/*">
+     <video id="pvid" controls playsinline style="width:100%;max-height:300px;display:none;background:#000;border-radius:8px"></video>
+     <img id="pimg" alt="選んだ画像" style="width:100%;display:none;border-radius:8px">
+     <button class="btn" type="button" id="pshot" disabled>この場面を解析</button>
+     <div class="msg" id="pmsg"></div>
+     <div id="ires" class="list"></div>
+   </div>
+  </div>
+ </div>
+</section>
+
 <section class="band sec2" id="make">
  <div class="wrap">
-  <h2 style="margin-bottom:14px">確認したコンボを登録する</h2>
+  <h2 style="margin-bottom:14px">手で登録する</h2>
   <div class="cols">
    <div class="card">
      <div class="note">技を順に押して並べます。空中で拾う技やジャンプ攻撃もここから選べます。DRはキャンセルラッシュ、生DRは始動前のラッシュです。</div>
@@ -280,7 +310,7 @@ function render(){
    <div class="steps">${stepsHtml(x.steps)}</div>
    <div class="bar"><i style="width:${x.dmg/mx*100}%"></i><s style="left:${c.hp/mx*100}%"></s></div>
    <div class="tags">${x.ok&&x.dmg>=c.hp?'<span class="tg k">KO</span>':''}<span class="tg v">${esc(x.v.version)}版 確認済み</span><span class="tg">${costTxt(x.cost)}</span>${x.v.pos!=='any'?`<span class="tg">${x.v.pos==='corner'?'画面端':'中央'}</span>`:''}${x.v.start!=='any'?`<span class="tg">${{ch:'カウンター',pc:'パニカン',pp:'ジャスパ'}[x.v.start]}始動</span>`:''}${x.why.map(w=>`<span class="tg x">${esc(w)}</span>`).join('')}</div>
-   <div class="bd">${x.v.note?`<p class="note">${esc(x.v.note)}</p>`:''}${table(x.rows)}<button class="btn ghost sm" type="button" data-del="${esc(x.v.id)}" style="margin-top:8px">削除</button></div></div>`}).join(''):`<div class="empty">${esc(FD.chars[c.char].name)}の確認済みコンボはまだありません。下の自動生成の候補をトレモで試して「入った」を押すか、空中コンボなどを下のフォームから登録してください。</div>`;
+   <div class="bd">${x.v.note?`<p class="note">${esc(x.v.note)}${x.v.src&&/^https:\/\//.test(x.v.src.url||'')?` ・ <a href="${esc(x.v.src.url)}">出典</a>`:''}</p>`:''}${table(x.rows)}<button class="btn ghost sm" type="button" data-del="${esc(x.v.id)}" style="margin-top:8px">削除</button></div></div>`}).join(''):`<div class="empty">${esc(FD.chars[c.char].name)}の確認済みコンボはまだありません。下の自動生成の候補をトレモで試して「入った」を押すか、空中コンボなどを下のフォームから登録してください。</div>`;
  const f=c.gf;
  const gl=gen.filter(g=>f==='all'||(f==='none'&&!g.drive&&!g.sa)||(f==='drive'&&g.drive&&!g.sa)||(f==='sa'&&g.sa));
  const seen=new Set(),gshow=[];
@@ -351,6 +381,59 @@ $('save').addEventListener('click',async()=>{
  state.draft=[];$('dname').value='';$('dnote').value='';$('dok').checked=false;$('smsg').textContent='登録しました';render();
 });
 
+// ---- 集める：文章・画像から取り込み ----
+const PATCH=new Date('2026-12-17T03:00:00Z');
+function resultCard(r,src){
+ const st=r.verify&&r.verify.match;
+ const tag=r.miss.length?`<span class="tg x">読めない技：${esc(r.miss.join('、'))}</span>`:!r.dmg?'<span class="tg x">ダメージの記載なし</span>':st?`<span class="tg v">一致（${({hit:'通常ヒット',ch:'カウンター',pc:'パニカン'})[st.start]}で${fmt(st.d)}）</span>`:`<span class="tg x">不一致（計算${fmt(r.calc)}／記載${fmt(r.dmg)}）</span>`;
+ return `<div class="cb"><div class="steps">${r.steps.length?stepsHtml(r.steps):esc(r.route)}</div><div class="tags">${tag}${src.saved?'<span class="tg v">確認済みに登録しました</span>':''}</div></div>`;
+}
+async function importChecked(rs,src){
+ for(const r of rs){
+  const st=r.verify&&r.verify.match;
+  if(!st||src.old)continue;
+  const exists=verified.some(v=>v.char===state.ctx.char&&v.version===VERSION&&JSON.stringify(v.steps)===JSON.stringify(r.steps.map(s=>({i:s.m.i,dr:s.drBefore?1:0,raw:s.raw?1:0}))));
+  if(exists){r.dup=1;continue}
+  await addVerified({char:state.ctx.char,name:r.steps.map(s=>short(s.m)).join('>').slice(0,60),steps:r.steps.map(s=>({i:s.m.i,dr:s.drBefore?1:0,raw:s.raw?1:0})),start:st.start==='hit'?'any':st.start,pos:'any',note:(src.label+' 記載'+r.dmg+'ダメージと一致').slice(0,120),src:{type:src.type,url:src.url||'',date:src.date||'',stated:r.dmg}});
+  r.saved=1;
+ }
+}
+$('pgo').addEventListener('click',async()=>{
+ const mv=MV[state.ctx.char];const text=$('ptext').value;
+ const date=$('pdate').value;const url=/^https:\/\//.test($('purl').value.trim())?$('purl').value.trim():'';
+ const old=date&&new Date(date+'T23:59:59+09:00')<PATCH;
+ const rs=E.checkText(text,mv);
+ if(!rs.length){$('pres').innerHTML='<div class="empty">コンボ表記（＞や→でつないだ行）が見つかりませんでした。</div>';return}
+ await importChecked(rs,{type:'text',url,date,old,label:'貼り付け'});
+ $('pres').innerHTML=(old?'<div class="empty">投稿日が12/17の調整より前なので登録しません。</div>':'')+rs.map(r=>resultCard(r,{saved:r.saved})).join('');
+});
+let sampler=null,curBlob=null;
+(async()=>{sampler=await window.claude?.use?.('sample');if(sampler)$('pshot').disabled=!curBlob;else $('pmsg').textContent='画像解析はこの表示環境では使えません。'})();
+$('pfile').addEventListener('change',e=>{
+ const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);
+ if(f.type.startsWith('video/')){$('pvid').src=u;$('pvid').style.display='';$('pimg').style.display='none';curBlob='video'}
+ else{$('pimg').src=u;$('pimg').style.display='';$('pvid').style.display='none';curBlob=f}
+ $('pshot').disabled=!sampler;
+});
+function frameBlob(){return new Promise(res=>{const v=$('pvid');const c=document.createElement('canvas');const sc=Math.min(1,1600/v.videoWidth);c.width=v.videoWidth*sc;c.height=v.videoHeight*sc;c.getContext('2d').drawImage(v,0,0,c.width,c.height);c.toBlob(res,'image/jpeg',0.9)})}
+$('pshot').addEventListener('click',async()=>{
+ if(!sampler)return;
+ const blob=curBlob==='video'?await frameBlob():curBlob;if(!blob)return;
+ $('pshot').disabled=true;$('pmsg').textContent='解析中…';
+ const names=MV[state.ctx.char].filter(m=>m.d>0).map(m=>short(m)).join('、');
+ try{
+  const prompt=`これはストリートファイター6のトレーニングモードの画面です。キャラは${FD.chars[state.ctx.char].name}。画面の入力履歴と技表示から、決まったコンボのルートを技名で順番に書き出し、画面に表示されているコンボの合計ダメージの数値を読んでください。ドライブラッシュを挟んだ所は「ラッシュ」と書いてください。技名はできるだけ次の一覧の表記を使ってください：${names}。必ずJSONだけを返す：{"route":"技名＞技名＞…","damage":数値またはnull,"counter":"通常|カウンター|パニッシュカウンター|不明"}`;
+  const j=await sampler.json(prompt,{images:[blob],modelTier:'complex'});
+  const route=String(j&&j.route||'');const dmg=Number(j&&j.damage)||null;
+  const rs=E.checkText(route+(dmg?' '+dmg:''),MV[state.ctx.char]);
+  if(!rs.length){$('pmsg').textContent='ルートを読み取れませんでした。';return}
+  await importChecked(rs,{type:'image',label:'画像解析'});
+  $('ires').innerHTML=rs.map(r=>resultCard(r,{saved:r.saved})).join('');
+  $('pmsg').textContent=rs.some(r=>r.saved)?'ダメージが一致したので確認済みに登録しました。':'読み取り結果です。一致しない場合は場面を変えて試してください。';
+ }catch(err){$('pmsg').textContent=err&&err.code==='rate_limited'?'混み合っています。少し待ってから試してください。':'解析できませんでした。'}
+ finally{$('pshot').disabled=false}
+});
+
 async function addVerified(v){
  const doc={...v,version:VERSION,createdAt:Date.now()};
  if(db){try{await db.collection('combos').add(doc);return}catch(err){$('smsg').textContent='共有に保存できなかったので、このブラウザに保存しました'}}
@@ -362,7 +445,7 @@ async function removeVerified(id){
  if(db){try{await db.doc('combos/'+id).delete()}catch(err){}}
 }
 const valid=x=>x&&typeof x.char==='string'&&Array.isArray(x.steps)&&x.steps.length>0&&x.steps.length<=40&&x.steps.every(s=>s&&Number.isInteger(s.i))&&typeof x.version==='string';
-const clean=x=>({...x,name:String(x.name||'').slice(0,60),note:String(x.note||'').slice(0,120),start:['any','ch','pc','pp'].includes(x.start)?x.start:'any',pos:['any','corner','mid'].includes(x.pos)?x.pos:'any'});
+const clean=x=>({...x,src:x.src&&typeof x.src==='object'?{type:String(x.src.type||''),url:String(x.src.url||''),date:String(x.src.date||''),stated:Number(x.src.stated)||0}:null,name:String(x.name||'').slice(0,60),note:String(x.note||'').slice(0,120),start:['any','ch','pc','pp'].includes(x.start)?x.start:'any',pos:['any','corner','mid'].includes(x.pos)?x.pos:'any'});
 
 fetch('data/fd4.json').then(r=>r.json()).then(d=>{
  FD=d;for(const k of CHARS)MV[k]=E.prepare(d.chars[k]);
